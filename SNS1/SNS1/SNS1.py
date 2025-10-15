@@ -12,7 +12,7 @@ import numpy as np
 import sitkUtils 
 
 #
-# SNS1
+# SNS1 Last Update: Augst, 2024 --> Adition of virtual active tip
 #
 
 class SNS1(ScriptedLoadableModule):
@@ -31,7 +31,7 @@ class SNS1(ScriptedLoadableModule):
     self.parent.helpText = """
 This is testing to a Surgical Navigation System module. Using Ultrasound imaging and Electromagnetic Tracking. 
 """
-    # TODO: replace with organization, grant and thanks
+    
     self.parent.acknowledgementText = """
 This file was modify by Joeana Cambranis :B
 """
@@ -102,7 +102,7 @@ class SNS1Widget(ScriptedLoadableModuleWidget, VTKObservationMixin):
     Called when the user opens the module the first time and the widget is initialized.
     """
     ScriptedLoadableModuleWidget.__init__(self, parent)
-    VTKObservationMixin.__init__(self)  # needed for parameter node observation
+    VTKObservationMixin.__init__(self) 
     self.logic = None
     self._parameterNode = None
     self._updatingGUIFromParameterNode = False
@@ -113,9 +113,12 @@ class SNS1Widget(ScriptedLoadableModuleWidget, VTKObservationMixin):
     #self.red = None
     self.probeNode = None
     self.layoutManager = None
-    self.depths = [6,7,8,9,10,11,12,13,14,15,16,17,18,19,20]
+    self.depths = [6,7,8,9,10,11,12,13,14,15] # -----------add up to 20 for future procedures
     self.depthTest = 0
     self.count = 0
+    self.countSNS = 0
+    self.countSNS2 = 0
+    self.countTrad = 0
     self.AZcount = 0
     self.opacityValue = 0.5
     self.xradio = 0
@@ -130,6 +133,7 @@ class SNS1Widget(ScriptedLoadableModuleWidget, VTKObservationMixin):
     # self.VirtualPathValue = -150
     self.needlesize = 100
     self.activesize = -10
+    self.Vactivesize = 10 
     self.ABZCenter = -5
     self.needlecreated = 0
     self.NScount = 0
@@ -139,46 +143,56 @@ class SNS1Widget(ScriptedLoadableModuleWidget, VTKObservationMixin):
     self.ellips2 = vtk.vtkParametricEllipsoid()
     self.coneDown = vtk.vtkConeSource()
     self.coneUp = vtk.vtkConeSource()
-    self.modelsLogic = slicer.modules.models.logic() #hasta arriba
+    self.modelsLogic = slicer.modules.models.logic() 
     self.ellipsSource = vtk.vtkParametricFunctionSource()
     self.ellipsSource2 = vtk.vtkParametricFunctionSource()
     self.ellipsSource3 = vtk.vtkParametricFunctionSource()
-    slicer.mymod = self #permits calling in python interactor. 
+    slicer.mymod = self #--------------------------------------------permits calling in python interactor. 
     self.connectCheck = 0 
     #for Us calibrations trasnforms
-    self.outputRegistrationTransformNode = slicer.vtkMRMLLinearTransformNode() # <---- IMPORTANT
+    self.outputRegistrationTransformNode = slicer.vtkMRMLLinearTransformNode() 
     slicer.mrmlScene.AddNode(self.outputRegistrationTransformNode)
     self.outputRegistrationTransformNode.SetName('ImageToProbe')
     #for probe position
-    self.ProbeOriTransformNode = slicer.vtkMRMLLinearTransformNode() # <---- IMPORTANT
+    self.ProbeOriTransformNode = slicer.vtkMRMLLinearTransformNode() 
     slicer.mrmlScene.AddNode(self.ProbeOriTransformNode)
     self.ProbeOriTransformNode.SetName('ProbeOrientation')
     #for clamp position
-    self.clampOriTransformNode = slicer.vtkMRMLLinearTransformNode() # <---- IMPORTANT
+    self.clampOriTransformNode = slicer.vtkMRMLLinearTransformNode() 
     slicer.mrmlScene.AddNode(self.clampOriTransformNode)
     self.clampOriTransformNode.SetName('ClampOrientation')
     #for guider calibration
-    self.GuiderTransformNode = slicer.vtkMRMLLinearTransformNode() # <---- IMPORTANT
+    self.GuiderTransformNode = slicer.vtkMRMLLinearTransformNode() 
     slicer.mrmlScene.AddNode(self.GuiderTransformNode)
     self.GuiderTransformNode.SetName('GuiderCalib')
-    self.AblationTransformNode = slicer.vtkMRMLLinearTransformNode() # <---- IMPORTANT
+    self.AblationTransformNode = slicer.vtkMRMLLinearTransformNode() 
     slicer.mrmlScene.AddNode(self.AblationTransformNode)
     self.AblationTransformNode.SetName('AblationOrientation')
-    self.VlengthTransformNode = slicer.vtkMRMLLinearTransformNode() # <---- IMPORTANT
+    self.VlengthTransformNode = slicer.vtkMRMLLinearTransformNode()
     slicer.mrmlScene.AddNode(self.VlengthTransformNode)
     self.VlengthTransformNode.SetName('virtualLengthOrientation')
-    self.NeedleTransformNode = slicer.vtkMRMLLinearTransformNode() # <---- IMPORTANT
+    self.NeedleTransformNode = slicer.vtkMRMLLinearTransformNode() 
     slicer.mrmlScene.AddNode(self.NeedleTransformNode)
     self.NeedleTransformNode.SetName('AplicatorNode')
-    self.ATPTransformNode = slicer.vtkMRMLLinearTransformNode() # <---- IMPORTANT
+    self.ATPTransformNode = slicer.vtkMRMLLinearTransformNode() 
     slicer.mrmlScene.AddNode(self.ATPTransformNode)
     self.ATPTransformNode.SetName('ActiveTip')
-    self.ABCenterTransformNode = slicer.vtkMRMLLinearTransformNode() # <---- IMPORTANT
+    self.ABCenterTransformNode = slicer.vtkMRMLLinearTransformNode() 
     slicer.mrmlScene.AddNode(self.ABCenterTransformNode)
     self.ABCenterTransformNode.SetName('AblationCenter')
-    self.VlengthTransformNode2 = slicer.vtkMRMLLinearTransformNode() # <---- IMPORTANT
+    self.VlengthTransformNode2 = slicer.vtkMRMLLinearTransformNode()
     slicer.mrmlScene.AddNode(self.VlengthTransformNode2)
     self.VlengthTransformNode2.SetName('NeedlePathLength')
+    self.VATPTransformNode = slicer.vtkMRMLLinearTransformNode()  
+    slicer.mrmlScene.AddNode(self.VATPTransformNode)
+    self.VATPTransformNode.SetName('VirtualActiveTip')
+      
+    #added today (May27,2024)
+    self.PhantomNode = slicer.vtkMRMLLinearTransformNode() # <---- IMPORTANT
+    slicer.mrmlScene.AddNode(self.PhantomNode)
+    self.PhantomRegNode = slicer.vtkMRMLLinearTransformNode() # <---- IMPORTANT
+    slicer.mrmlScene.AddNode(self.PhantomRegNode)
+    self.PhantomRegNode.SetName('PhantomRegist')
     
     #Server transforms to use
     self.ServerProbeToTracker = slicer.vtkMRMLLinearTransformNode() # <---- new transformNode to attached boradcasting data
@@ -196,10 +210,13 @@ class SNS1Widget(ScriptedLoadableModuleWidget, VTKObservationMixin):
     self.modelDisplayNode6 = self.needleModel2.GetDisplayNode()
     self.modelDisplayNode6.SetColor(0.137,0.922,0.793)
     self.modelDisplayNode6.SetOpacity(0.20)
-    self.probeModel = slicer.util.loadModel('C:/Users/ttret/OneDrive/Documents/Project/3D models/Probes/CanonProbe.stl')
+  #######Change this path:
+    self.probeModel = slicer.util.loadModel('U:/Documents/0.LoadModels/Models/CanonProbe.stl')
     self.modelDisplayNode2 = self.probeModel.GetDisplayNode()
     self.modelDisplayNode2.SetColor(0,0.5,0.1)
-    self.cubeModel = slicer.util.loadModel('C:/Users/ttret/OneDrive/Documents/Project/3D models/guideclampPart1-3.stl')
+  #######Change this path:
+    self.cubeModel = slicer.util.loadModel('U:/Documents/0.LoadModels/Models/guideclampPart1-3.stl')
+    
     #self.cubeModel.SetName('NeedleGuiderSensor')
     self.modelDisplayNode3 = self.cubeModel.GetDisplayNode()
     self.modelDisplayNode3.SetColor(0.13,0.87,0.745)
@@ -222,7 +239,7 @@ class SNS1Widget(ScriptedLoadableModuleWidget, VTKObservationMixin):
     self.modelDisplayNode11 = self.coneDown2.GetDisplayNode()
     self.modelDisplayNode11.SetVisibility(True)
     self.modelDisplayNode11.SetColor(1,0,0)
-    self.modelDisplayNode11.SetSliceIntersectionVisibility(True) #2D visualization
+    self.modelDisplayNode11.SetSliceIntersectionVisibility(False) #2D visualization
     self.modelDisplayNode11.SetSliceIntersectionThickness(1)
     self.modelDisplayNode11.SetOpacity(0.20)
     self.modelDisplayNode11.SetVisibility3D(False)
@@ -238,16 +255,30 @@ class SNS1Widget(ScriptedLoadableModuleWidget, VTKObservationMixin):
     self.modelDisplayNode12 = self.coneUp2.GetDisplayNode()
     self.modelDisplayNode12.SetVisibility(True)
     self.modelDisplayNode12.SetColor(0,.5,1)
-    self.modelDisplayNode12.SetSliceIntersectionVisibility(True) #2D visualization
+    self.modelDisplayNode12.SetSliceIntersectionVisibility(False) #2D visualization
     self.modelDisplayNode12.SetSliceIntersectionThickness(1)
     self.modelDisplayNode12.SetOpacity(0.20)
     self.modelDisplayNode12.SetVisibility3D(False)
     
+    #Transformation matrices, for calibrations attachement and starting positions
     
-    #GuiderCalib
+    #Guider Calibration (starting at 10 cm, which is half of what we have rn /change to 13 in future) and clamp orientation (to make it look nice)
     
+    #change on May 29, 2024. GOOD CALIBRATIONS
     self.GuiderCalib = vtk.vtkMatrix4x4()
-    self.GuiderCalib.DeepCopy((1,0,0.0051,2.55 ,0,1,0.028,-9, 0, 0,0.9996, 150, 0,0,0,1))  #-9 y +10  
+    self.GuiderCalib.DeepCopy((1, 0, 0.0471, -12.6995,0, 1, -0.0783, -12.1047, 0, 0, 0.9958, 100, 0,0,0,1))  #Guider start at 10 cm depth , change to your own calibration matrix 
+    self.ClampOri = vtk.vtkMatrix4x4()
+    self.ClampOri.DeepCopy((0.861629, 0.0124003, -0.507387, 0, -0.507538, 0.0210515, -0.861372, 0, 0, 0.999701, 0.0244322, 0, 0,0,0,1)) #8th item shoudl be: -6.07153E-18
+    #self.ClampOri.DeepCopy((0.258819, 0, -0.965926, 0, -0.965926, 0, -0.258819, 0, 0, 1, 0, 0, 0,0,0,1))
+    
+    #for saving data
+    self.GuiderTip = vtk.vtkMatrix4x4() #save guider virtual tip
+    self.Guidervirtual_AT = vtk.vtkMatrix4x4()
+    self.NeedleTip = vtk.vtkMatrix4x4()
+    self.Needle_AT = vtk.vtkMatrix4x4()
+    
+    
+    #Ablation zone ellipsoides and virtual lengthts 
     self.ablationOri = vtk.vtkMatrix4x4()
     self.ablationOri.DeepCopy((1, 1.48319e-16, -6.85216e-17, 0,  -1.9082e-17, 1.11022e-16, -1, 0, -1.48319e-16, 1, 2.498e-16, 0, 0, 0, 0, 1 ))
     self.VirtualLenght = vtk.vtkMatrix4x4()
@@ -258,61 +289,53 @@ class SNS1Widget(ScriptedLoadableModuleWidget, VTKObservationMixin):
     self.ablationCenter.DeepCopy((1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 ))
     self.VirtualLenght2 = vtk.vtkMatrix4x4()
     self.VirtualLenght2.DeepCopy((1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 200, 0, 0, 0, 1 ))
+    self.VActiveTipPos = vtk.vtkMatrix4x4() 
+    self.VActiveTipPos.DeepCopy((1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 )) 
 
     
-    #Depth calibration matrix
+    #Phantom calibration, for registration to the EM world and  
+    self.PhantomRegist = vtk.vtkMatrix4x4()
+    self.PhantomRegist2 = vtk.vtkMatrix4x4()
+    #self.PhantomRegist.DeepCopy((-0.998409, 0.0218944, 0.0519626, 35.3255, -0.0524722, -0.0233819, -0.998349, -1066.08, -0.0206433, -0.999487, 0.0244935, -189.704, 0,0,0,1))
+    
+    #Depth calibration matrices, probe model orientation.
     self.imageToProbe = vtk.vtkMatrix4x4()
     self.imageToProbe.DeepCopy((1, 0, 0, 0,0, 1, 0, 0, 0, 0, 1, 0, 0,0,0,1))
     
+    #Probe model position
     self.ProbeOri = vtk.vtkMatrix4x4()
-    self.ProbeOri.SetElement(0,0,-2.498e-16)
-    self.ProbeOri.SetElement(0,1,3.33067e-16)
-    self.ProbeOri.SetElement(0,2,-1)
-    self.ProbeOri.SetElement(0,3,100)
-    self.ProbeOri.SetElement(1,0,-1)
-    self.ProbeOri.SetElement(1,1,-1.11022e-16)
-    self.ProbeOri.SetElement(1,2,-1.66533e-16)
-    self.ProbeOri.SetElement(1,3,-40)
-    self.ProbeOri.SetElement(2,0,0)
-    self.ProbeOri.SetElement(2,1,1)
-    self.ProbeOri.SetElement(2,2,-2.22045e-16)
-    self.ProbeOri.SetElement(2,3,-10)
-    
-    self.ClampOri = vtk.vtkMatrix4x4()
-    self.ClampOri.DeepCopy((0.335452, 2.28466e-17, 0.942058, 0, 0.942058, -1.57608e-17, -0.335452, 0,-1.27936e-17, 1, -1.20563e-16, 0, 0,0,0,1))
-    #self.ClampOri.DeepCopy((0.258819, 0, -0.965926, 0, -0.965926, 0, -0.258819, 0, 0, 1, 0, 0, 0,0,0,1))
-    
-    #self.imageToProbe15 = np.matrix([[0.025, 0.227, 0, -196.94],[0.227, -0.025, -0.002, -128.36],[-0.002, 0, -0.229, -20.8663]], dtype = np.float64)
-    #All calibrations (US Probe)
+    self.ProbeOri.DeepCopy(( 0.0516046, -0.0368447, -0.997988, 96.901, 0.998115, -0.0313346, 0.0527681, 30.404, -0.0332158, -0.99883, 0.0351582, 9.90597, 0,0,0,1))
+
+    #All calibrations (US Probe) --> Last update: May 27, 2024
     self.imageToProbe6 = vtk.vtkMatrix4x4()
-    self.imageToProbe6.DeepCopy((0.01, 0.101, -0.001, -97.15,0.099, -0.01, -0.002, -60.19, -0.002, -0.001, -0.101, -29.89, 0,0,0,1))
-    
+    self.imageToProbe6.DeepCopy((-0.004, 0.099, 0.003, -91.892, -0.099, -0.004, 0.004, 58.88, 0.004, -0.003, 0.009, 28.965, 0,0,0,1))
+ 
     self.imageToProbe7 = vtk.vtkMatrix4x4()
-    self.imageToProbe7.DeepCopy((0.01, 0.116, 0.003, -107.323, 0.114, -0.01, -0.004, -68.394, -0.004, 0.004, -0.116, -21.783, 0, 0, 0, 1))
-    
+    self.imageToProbe7.DeepCopy((-0.007, 0.114, 0.003, -101.219, -0.112, -0.007, 0.003, 68.572, 0.003, -0.003, 0.113, 29.2, 0,0,0,1))
+   
     self.imageToProbe8 = vtk.vtkMatrix4x4()
-    self.imageToProbe8.DeepCopy((0.008, 0.127, -0.005, -114.742, 0.128, -0.008, -0.004, -77.08, -0.005, -0.005, -0.128, -17.725, 0, 0, 0, 1))
+    self.imageToProbe8.DeepCopy((-0.007, 0.129, 0.002, -112.604, -0.126, -0.007, 0.003, 77.563, 0.003, -0.002, 0.128, 28.849, 0, 0, 0, 1))
     
     self.imageToProbe9 = vtk.vtkMatrix4x4()
-    self.imageToProbe9.DeepCopy((0.013, 0.143, -0.001, -128.662, 0.141, -0.013, -0.004, -83.464, -0.004, -0.001, -0.143, -19.9, 0, 0, 0, 1))
-    
+    self.imageToProbe9.DeepCopy((-0.008, 0.141, 0.003, -120.948, -0.14, -0.009, 0.005, 87.14, 0.005, -0.003, 0.141, 28.744, 0, 0, 0, 1))
+
     self.imageToProbe10 = vtk.vtkMatrix4x4()
-    self.imageToProbe10.DeepCopy((0.016, 0.157, 0.005, -141.1, 0.156, -0.016, -0.006, -90.3, -0.005, 0.006, -0.157, -21.311, 0, 0, 0, 1))
+    self.imageToProbe10.DeepCopy((-0.01, 0.155, 0.003, -130.536, -0.155, -0.01, 0.003, 97.124, 0.003, -0.002, 0.155, 29.605, 0, 0, 0, 1))
 
     self.imageToProbe11 = vtk.vtkMatrix4x4()
-    self.imageToProbe11.DeepCopy((0.015, 0.171, 0.001, -151.097, 0.171, -0.015, -0.004, -98.991, -0.004, 0.001, -0.172, -20.543, 0, 0, 0, 1))
-    
-    self.imageToProbe12 = vtk.vtkMatrix4x4()
-    self.imageToProbe12.DeepCopy((0.017, 0.183, -0.004, -161.121, 0.185, -0.017, -0.002, -106.739, -0.003, -0.004, -0.185, -19.472, 0, 0, 0, 1))
+    self.imageToProbe11.DeepCopy((-0.01, 0.169, 0.007, -141.006, -0.17, -0.011, 0.011, 106.975, 0.011, -0.006, 0.17, 27.605, 0,0,0,1))
 
+    self.imageToProbe12 = vtk.vtkMatrix4x4()
+    self.imageToProbe12.DeepCopy((-0.01, 0.184, 0.011, -153.027, -0.183, -0.01, 0.007, 115.352, 0.008, -0.01, 0.184, 31.583, 0,0,0,1))
+    
     self.imageToProbe13 = vtk.vtkMatrix4x4()
-    self.imageToProbe13.DeepCopy((0.022, 0.2, 0.001, -174.983, 0.2, -0.022, 0.004, -113.52, 0.004, 0, -0.201, -24.83, 0, 0, 0, 1))
+    self.imageToProbe13.DeepCopy((0.006, 0.193, 0.019, -169.114, 0.201, -0.006, -0.001, -119.220, -0.000, 0.018, -0.197, -40.563, 0,0,0,1))
 
     self.imageToProbe14 = vtk.vtkMatrix4x4()
-    self.imageToProbe14.DeepCopy((0.033, 0.21, 0, -190.166, 0.212, -0.032, -0.007, -116.873, -0.007, 0.001, -0.214, -18.077, 0, 0, 0, 1))
+    self.imageToProbe14.DeepCopy((0.013, 0.207, 0.019, -183.523, 0.211, -0.013, 0.002, -122.051, 0.003, 0.019, -0.209, -43.911, 0,0,0,1))
     
     self.imageToProbe15 = vtk.vtkMatrix4x4()
-    self.imageToProbe15.DeepCopy((0.025, 0.227, 0, -196.94,0.227, -0.025, -0.002, -128.36,-0.002, 0, -0.229, -20.8663, 0, 0, 0, 1))
+    self.imageToProbe15.DeepCopy((0.015, 0.222, 0.008, -196.102, 0.225, -0.015, 0.001, -129.521, 0.002, 0.008, -0.224, -37.638, 0,0,0,1))
 
     self.imageToProbe16 = vtk.vtkMatrix4x4()
     self.imageToProbe16.DeepCopy((0.026, 0.243, -0.004, -208.9, 0.243, -0.026, 0, -137.331, -0.001, -0.004, -0.244, -20.158, 0, 0, 0, 1))
@@ -449,6 +472,15 @@ class SNS1Widget(ScriptedLoadableModuleWidget, VTKObservationMixin):
     #Name of the textbox
     self.YRLabel = qt.QLabel("B/Y Diameter:")
     self.abLayout.addRow(self.YRLabel, self.YRadiusInput)
+    
+    self.TipSizeVirtual = qt.QLineEdit() 
+    #This sets a placehoder example of what should be inputted to the line edit 
+    self.TipSizeVirtual.setPlaceholderText("cm")
+    #This is the help tooltip 
+    self.TipSizeVirtual.toolTip = "Write size of the Active Tip in cm"
+    #Name of the textbox
+    self.VATipLabel = qt.QLabel("Virtual Active Tip Size:")
+    self.abLayout.addRow(self.VATipLabel, self.TipSizeVirtual)
         
     #This is a push button 
     self.applyButton = qt.QPushButton()
@@ -501,12 +533,12 @@ class SNS1Widget(ScriptedLoadableModuleWidget, VTKObservationMixin):
     self.SizeSliderVirtual = ctk.ctkSliderWidget()
     self.SizeSliderVirtual.maximum = 300
     self.SizeSliderVirtual.value = 150
-    self.SSVLabel = qt.QLabel("Virtual path depth in mm:")
+    self.SSVLabel = qt.QLabel("Virtual path depth (mm):")
     #min and max values
     self.vpLayout.addRow(self.SSVLabel, self.SizeSliderVirtual)
     
-    self.DepthLabel = qt.QLabel("Depth (cm):")
-    self.DepthText = qt.QLabel((self.SizeSliderVirtual.value)/10)
+    self.DepthLabel = qt.QLabel("Real needle depth insertion (cm):")
+    self.DepthText = qt.QLabel(((self.SizeSliderVirtual.value)/10) +1)
     #self.DepthText.readOnly = True
     self.vpLayout.addRow(self.DepthLabel,self.DepthText)
     
@@ -590,6 +622,15 @@ class SNS1Widget(ScriptedLoadableModuleWidget, VTKObservationMixin):
     self.SBNeedleLabel = qt.QLabel("Show the needle in 2D:")
     self.NLayout.addRow(self.SBNeedleLabel, self.showBoxNeedle)
     
+    self.showBoxNeedle3D = qt.QCheckBox()
+    #self.showBox.setDefault(False)
+    # self.applyButton.enabled = False
+    #help tooltip that explains the funciton 
+    self.showBoxNeedle3D.toolTip = "Needle in 3D"
+    self.showBoxNeedle3D.checked = False
+    self.SBNeedleLabel3D = qt.QLabel("Show the needle in 3D:")
+    self.NLayout.addRow(self.SBNeedleLabel3D, self.showBoxNeedle3D)
+    
     #This is a checkbox
     self.showUPcones = qt.QCheckBox()
     #self.showBox.setDefault(False)
@@ -623,6 +664,86 @@ class SNS1Widget(ScriptedLoadableModuleWidget, VTKObservationMixin):
     #applicator tip size (active tip), write lenght --> apply to translation, last thing to do. 
     #set visitbilty in 2D, on and off checkbox. 
     
+    #Data Collection
+    
+    #This defines which type of button you are using 
+    self.DataContainer = ctk.ctkCollapsibleButton()
+    #This is what the button will say 
+    self.DataContainer.text = "Data Collection"
+    #Thiss actually creates that button
+    self.layout.addWidget(self.DataContainer)
+    #This creates a variable that describes layout within this collapsible button 
+    self.datalLayout = qt.QFormLayout(self.DataContainer)
+    
+    #This is a radiobutton
+    self.tradRadiobutton = qt.QRadioButton()
+    #self.showBox.setDefault(False)
+    # self.applyButton.enabled = False
+    #help tooltip that explains the funciton 
+    self.tradRadiobutton.toolTip = "Select if user is performing the Traditional approach"
+    self.TradRBLabel = qt.QLabel("Traditional Approach:")
+    self.datalLayout.addRow(self.TradRBLabel, self.tradRadiobutton)
+    
+    
+    #This is a RadioButton
+    self.snsRadiobutton = qt.QRadioButton()
+    #self.showBox.setDefault(False)
+    # self.applyButton.enabled = False
+    #help tooltip that explains the funciton 
+    self.snsRadiobutton.toolTip = "Select if user is using the Mini-SNS"
+    self.snsRBLabel = qt.QLabel("Mini-SNS Approach:")
+    self.datalLayout.addRow(self.snsRBLabel, self.snsRadiobutton)
+    
+    #This is a push button 
+    self.CollectButton = qt.QPushButton()
+    self.CollectButton.setDefault(True)
+    #This button says connect 
+    self.CollectButton.text = "Collect Data"
+    self.CollectButton.enabled = True
+    #help tooltip that explains the funciton 
+    self.CollectButton.toolTip = "collect both: points and sequence"
+    self.datalLayout.addWidget(self.CollectButton)
+    
+    #Visualization of the winddows
+    
+    #This defines which type of button you are using 
+    self.CollContainer = ctk.ctkCollapsibleButton()
+    #This is what the button will say 
+    self.CollContainer.text = "Views"
+    #Thiss actually creates that button
+    self.layout.addWidget(self.CollContainer)
+    #This creates a variable that describes layout within this collapsible button 
+    self.collLayout = qt.QFormLayout(self.CollContainer)
+    
+    #This is a push button 
+    self.rightButton = qt.QPushButton()
+    self.rightButton.setDefault(True)
+    #This button says connect 
+    self.rightButton.text = "Set 3D View for right-handed"
+    self.rightButton.enabled = True
+    #help tooltip that explains the funciton 
+    self.rightButton.toolTip = "Set 3D View for right-handed"
+    self.collLayout.addWidget(self.rightButton)
+    
+    self.LeftButton = qt.QPushButton()
+    self.LeftButton.setDefault(True)
+    #This button says connect 
+    self.LeftButton.text = "Set View for left-handed"
+    self.LeftButton.enabled = True
+    #help tooltip that explains the funciton 
+    self.LeftButton.toolTip = "Set View for left-handed"
+    self.collLayout.addWidget(self.LeftButton)
+    
+    self.resetButton = qt.QPushButton()
+    self.resetButton.setDefault(True)
+    #This button says connect 
+    self.resetButton.text = "Reset windows"
+    self.resetButton.enabled = True
+    #help tooltip that explains the funciton 
+    self.resetButton.toolTip = "Reset windows just to red and 3D"
+    self.collLayout.addWidget(self.resetButton)
+    
+    
     #CONNECTIONS
     
     # Connections
@@ -648,7 +769,14 @@ class SNS1Widget(ScriptedLoadableModuleWidget, VTKObservationMixin):
     self.showBoxTip.connect('toggled(bool)', self.onCheckedBoxTip)
     self.showBoxTip3d.connect('toggled(bool)', self.onCheckedBoxTip3d)
     self.showBoxNeedle.connect('toggled(bool)', self.onCheckedBoxNeedle)
+    self.showBoxNeedle3D.connect('toggled(bool)', self.onCheckedBoxNeedle3D)
     self.showUPcones.connect('toggled(bool)', self.onConesCheckedBox)
+    self.rightButton.connect('clicked(bool)', self.onCollectButton)
+    self.LeftButton.connect('clicked(bool)', self.onleftButton)
+    #new additions
+    self.tradRadiobutton.connect('toggled(bool)', self.onCheckedTrad)
+    self.snsRadiobutton.connect('toggled(bool)', self.onCheckedSNS)
+    self.CollectButton.connect('clicked(bool)', self.ondataButton)
         
     self.sceneObserverTag = slicer.mrmlScene.AddObserver(slicer.mrmlScene.NodeAddedEvent, self.onNodeAdded)
     
@@ -752,6 +880,7 @@ class SNS1Widget(ScriptedLoadableModuleWidget, VTKObservationMixin):
     This method is called when the user makes any change in the GUI.
     The changes are saved into the parameter node (so that they are restored when the scene is saved and loaded).
     """
+    
   def onConnectButtonClicked(self):
     # Creates a connector Node
     if self.connectorNode is None:
@@ -899,38 +1028,38 @@ class SNS1Widget(ScriptedLoadableModuleWidget, VTKObservationMixin):
       self.threeDView = self.threeDWidget.threeDView()
       self.threeDView.resetFocalPoint()
       print("Depth = 16")
-    elif self.depthSelector.currentIndex == 11:
-      self.outputRegistrationTransformNode.SetMatrixTransformToParent(self.imageToProbe17)
-      slicer.app.layoutManager().sliceWidget("Red").sliceController().fitSliceToBackground()
-      self.layoutManager = slicer.app.layoutManager()
-      self.threeDWidget = self.layoutManager.threeDWidget(0)
-      self.threeDView = self.threeDWidget.threeDView()
-      self.threeDView.resetFocalPoint()
-      print("Depth = 17")
-    elif self.depthSelector.currentIndex == 12:
-      self.outputRegistrationTransformNode.SetMatrixTransformToParent(self.imageToProbe18)
-      slicer.app.layoutManager().sliceWidget("Red").sliceController().fitSliceToBackground()
-      self.layoutManager = slicer.app.layoutManager()
-      self.threeDWidget = self.layoutManager.threeDWidget(0)
-      self.threeDView = self.threeDWidget.threeDView()
-      self.threeDView.resetFocalPoint()
-      print("Depth = 18")
-    elif self.depthSelector.currentIndex == 13:
-      self.outputRegistrationTransformNode.SetMatrixTransformToParent(self.imageToProbe19)
-      slicer.app.layoutManager().sliceWidget("Red").sliceController().fitSliceToBackground()
-      self.layoutManager = slicer.app.layoutManager()
-      self.threeDWidget = self.layoutManager.threeDWidget(0)
-      self.threeDView = self.threeDWidget.threeDView()
-      self.threeDView.resetFocalPoint()
-      print("Depth = 19")
-    elif self.depthSelector.currentIndex == 14:
-      self.outputRegistrationTransformNode.SetMatrixTransformToParent(self.imageToProbe20)
-      slicer.app.layoutManager().sliceWidget("Red").sliceController().fitSliceToBackground()
-      self.layoutManager = slicer.app.layoutManager()
-      self.threeDWidget = self.layoutManager.threeDWidget(0)
-      self.threeDView = self.threeDWidget.threeDView()
-      self.threeDView.resetFocalPoint()
-      print("Depth = 20")
+    # elif self.depthSelector.currentIndex == 11: #--------------------------------------------------------adjust for specific time, uncommment when new calibration for these depths is obtained
+      # self.outputRegistrationTransformNode.SetMatrixTransformToParent(self.imageToProbe17)
+      # slicer.app.layoutManager().sliceWidget("Red").sliceController().fitSliceToBackground()
+      # self.layoutManager = slicer.app.layoutManager()
+      # self.threeDWidget = self.layoutManager.threeDWidget(0)
+      # self.threeDView = self.threeDWidget.threeDView()
+      # self.threeDView.resetFocalPoint()
+      # print("Depth = 17")
+    # elif self.depthSelector.currentIndex == 12:
+      # self.outputRegistrationTransformNode.SetMatrixTransformToParent(self.imageToProbe18)
+      # slicer.app.layoutManager().sliceWidget("Red").sliceController().fitSliceToBackground()
+      # self.layoutManager = slicer.app.layoutManager()
+      # self.threeDWidget = self.layoutManager.threeDWidget(0)
+      # self.threeDView = self.threeDWidget.threeDView()
+      # self.threeDView.resetFocalPoint()
+      # print("Depth = 18")
+    # elif self.depthSelector.currentIndex == 13:
+      # self.outputRegistrationTransformNode.SetMatrixTransformToParent(self.imageToProbe19)
+      # slicer.app.layoutManager().sliceWidget("Red").sliceController().fitSliceToBackground()
+      # self.layoutManager = slicer.app.layoutManager()
+      # self.threeDWidget = self.layoutManager.threeDWidget(0)
+      # self.threeDView = self.threeDWidget.threeDView()
+      # self.threeDView.resetFocalPoint()
+      # print("Depth = 19")
+    # elif self.depthSelector.currentIndex == 14:
+      # self.outputRegistrationTransformNode.SetMatrixTransformToParent(self.imageToProbe20)
+      # slicer.app.layoutManager().sliceWidget("Red").sliceController().fitSliceToBackground()
+      # self.layoutManager = slicer.app.layoutManager()
+      # self.threeDWidget = self.layoutManager.threeDWidget(0)
+      # self.threeDView = self.threeDWidget.threeDView()
+      # self.threeDView.resetFocalPoint()
+      # print("Depth = 20")
     else:
       print("Depth = other")    
 
@@ -970,6 +1099,15 @@ class SNS1Widget(ScriptedLoadableModuleWidget, VTKObservationMixin):
       self.modelDisplayNode10.SetRepresentation(1)
       self.modelDisplayNode10.SetVisibility(False)
       self.ABZone.SetAndObserveTransformNodeID(self.AblationTransformNode.GetID())
+      self.Vactivesize = ((float(self.TipSizeVirtual.text))*10)/2 
+      self.needleModel4 = slicer.modules.createmodels.logic().CreateNeedle(self.Vactivesize, 1, 2.5, False) 
+      self.needleModel4.SetName('Virtual_ActiveTip') 
+      self.modelDisplayNode13 = self.needleModel4.GetDisplayNode() 
+      self.modelDisplayNode13.SetColor(0.60,0.50,0.83)
+      self.VActiveTipPos.DeepCopy((1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, self.Vactivesize, 0, 0, 0, 1 ))
+      self.VATPTransformNode.SetMatrixTransformToParent(self.VActiveTipPos) 
+      self.VATPTransformNode.SetAndObserveTransformNodeID(self.GuiderTransformNode.GetID()) 
+      self.needleModel4.SetAndObserveTransformNodeID(self.VATPTransformNode.GetID()) 
       self.AZcount = 1
       self.applyButton.text = "Update Estimated Ablation Zone"
     else: 
@@ -982,10 +1120,11 @@ class SNS1Widget(ScriptedLoadableModuleWidget, VTKObservationMixin):
       self.ellipsSource.Update()
       self.ellipsSource2.Update()
       self.ellipsSource3.Update()
+      
     #SET OPACITY 50%
     #Get it to guiders transform
 
-  def onCheckedBox(self):
+  def onCheckedBox(self): 
     if self.showBox.checked:
      self.modelDisplayNode4.SetSliceIntersectionVisibility(True) #2D visualization
      self.modelDisplayNode4.SetSliceIntersectionThickness(2)
@@ -997,6 +1136,254 @@ class SNS1Widget(ScriptedLoadableModuleWidget, VTKObservationMixin):
      self.modelDisplayNode4.SetVisibility(True)
     else:
      self.modelDisplayNode4.SetVisibility(False)
+     
+  def onCheckedTrad(self):
+    if self.tradRadiobutton.checked:
+     print("Traditional apporach")
+     self.modelDisplayNode1.SetSliceIntersectionVisibility(False)
+     self.modelDisplayNode5.SetSliceIntersectionVisibility(False)
+     self.modelDisplayNode8.SetSliceIntersectionVisibility(False)
+     self.modelDisplayNode9.SetSliceIntersectionVisibility(False)
+     self.sequenceNode = slicer.mrmlScene.AddNewNodeByClass("vtkMRMLSequenceBrowserNode")
+     #Creat each sequence node as a VTKSeq node
+     self.NeedleSequence = slicer.vtkMRMLSequenceNode()
+     self.PhantomCTSequence = slicer.vtkMRMLSequenceNode()
+     self.ActiveTipSequence = slicer.vtkMRMLSequenceNode()
+     self.ImageSequence = slicer.vtkMRMLSequenceNode()
+     self.ProbeSequence = slicer.vtkMRMLSequenceNode()
+     #Add each sequence node to the scene
+     slicer.mrmlScene.AddNode(self.sequenceNode) #Main browser sequence
+     slicer.mrmlScene.AddNode(self.NeedleSequence)
+     slicer.mrmlScene.AddNode(self.PhantomCTSequence)
+     slicer.mrmlScene.AddNode(self.ActiveTipSequence)
+     slicer.mrmlScene.AddNode(self.ImageSequence)
+     slicer.mrmlScene.AddNode(self.ProbeSequence)
+     #Make each sequence node sychonize so it can be recorded
+     self.sequenceNode.AddSynchronizedSequenceNode(self.NeedleSequence) 
+     self.sequenceNode.AddSynchronizedSequenceNode(self.PhantomCTSequence) 
+     self.sequenceNode.AddSynchronizedSequenceNode(self.ActiveTipSequence) 
+     self.sequenceNode.AddSynchronizedSequenceNode(self.ImageSequence) 
+     self.sequenceNode.AddSynchronizedSequenceNode(self.ProbeSequence) 
+     #Creat proxy nodes and attach existing transform nodes in the scene and then to the sequences node created priviosly
+     self.NeedleProxy = self.sequenceNode.AddProxyNode(self.ServerNeedleToTracker, self.NeedleSequence, False)
+     self.PhantomCTTrackProxy = self.sequenceNode.AddProxyNode(self.PhantomNode, self.PhantomCTSequence, False)
+     self.ActiveTipProxy = self.sequenceNode.AddProxyNode(self.ATPTransformNode, self.ActiveTipSequence, False)
+     self.ImageProxy = self.sequenceNode.AddProxyNode(self.imageNode, self.ImageSequence, False)
+     self.Probe2TrackProxy = self.sequenceNode.AddProxyNode(self.ServerProbeToTracker, self.ProbeSequence, False)
+     #Name in scene for each sequence node
+     self.sequenceNode.SetName('SequenceBrowSNS_Trad_Approach') #Main browser sequence
+     self.NeedleSequence.SetName('Needle2Track_seq_')
+     self.PhantomCTSequence.SetName('PhantomCT2Track_seq_')
+     self.ActiveTipSequence.SetName('ActiveTip_seq_')
+     self.ImageSequence.SetName('Image_seq_')
+     self.ProbeSequence.SetName('Probe2Track_seq_')
+     #Make recording enable for each sequence node -- allowing recording or snapshots   
+     self.sequenceNode.SetRecording(self.NeedleSequence, True)
+     self.sequenceNode.SetRecording(self.PhantomCTSequence, True)
+     self.sequenceNode.SetRecording(self.ActiveTipSequence, True)
+     self.sequenceNode.SetRecording(self.ImageSequence, True)
+     self.sequenceNode.SetRecording(self.ProbeSequence, True)
+     print("Sequences added!")
+     
+  def onCheckedSNS(self):
+    if self.snsRadiobutton.checked:
+     print("Mini-SNS")
+     self.modelDisplayNode1.SetSliceIntersectionVisibility(False)
+     self.modelDisplayNode5.SetSliceIntersectionVisibility(False)
+     self.modelDisplayNode8.SetSliceIntersectionVisibility(False)
+     self.modelDisplayNode9.SetSliceIntersectionVisibility(False)
+     self.sequenceNode = slicer.mrmlScene.AddNewNodeByClass("vtkMRMLSequenceBrowserNode")
+     #Creat each sequence node as a VTKSeq node
+     self.GuiderSequence = slicer.vtkMRMLSequenceNode()
+     self.Guider2TrackSequence = slicer.vtkMRMLSequenceNode()
+     self.NeedleSequence = slicer.vtkMRMLSequenceNode()
+     self.PhantomCTSequence = slicer.vtkMRMLSequenceNode()
+     self.ActiveTipSequence = slicer.vtkMRMLSequenceNode()
+     self.VActiveTipSequence = slicer.vtkMRMLSequenceNode()
+     self.ImageSequence = slicer.vtkMRMLSequenceNode()
+     self.ProbeSequence = slicer.vtkMRMLSequenceNode()
+     #Add each sequence node to the scene
+     slicer.mrmlScene.AddNode(self.sequenceNode) #Main browser sequence
+     slicer.mrmlScene.AddNode(self.GuiderSequence)
+     slicer.mrmlScene.AddNode(self.Guider2TrackSequence)
+     slicer.mrmlScene.AddNode(self.NeedleSequence)
+     slicer.mrmlScene.AddNode(self.PhantomCTSequence)
+     slicer.mrmlScene.AddNode(self.ActiveTipSequence)
+     slicer.mrmlScene.AddNode(self.VActiveTipSequence)
+     slicer.mrmlScene.AddNode(self.ImageSequence)
+     slicer.mrmlScene.AddNode(self.ProbeSequence)
+     #Make each sequence node sychonize so it can be recorded
+     self.sequenceNode.AddSynchronizedSequenceNode(self.GuiderSequence) 
+     self.sequenceNode.AddSynchronizedSequenceNode(self.Guider2TrackSequence) 
+     self.sequenceNode.AddSynchronizedSequenceNode(self.NeedleSequence) 
+     self.sequenceNode.AddSynchronizedSequenceNode(self.PhantomCTSequence) 
+     self.sequenceNode.AddSynchronizedSequenceNode(self.ActiveTipSequence) 
+     self.sequenceNode.AddSynchronizedSequenceNode(self.VActiveTipSequence) 
+     self.sequenceNode.AddSynchronizedSequenceNode(self.ImageSequence) 
+     self.sequenceNode.AddSynchronizedSequenceNode(self.ProbeSequence) 
+     #Creat proxy nodes and attach existing transform nodes in the scene and then to the sequences node created priviosly
+     self.NeedleProxy = self.sequenceNode.AddProxyNode(self.ServerNeedleToTracker, self.NeedleSequence, False)
+     self.GuiderProxy = self.sequenceNode.AddProxyNode(self.GuiderTransformNode, self.GuiderSequence, False)
+     self.Guider2TrackProxy = self.sequenceNode.AddProxyNode(self.ServerGuiderToTracker, self.Guider2TrackSequence, False)
+     self.PhantomCTTrackProxy = self.sequenceNode.AddProxyNode(self.PhantomNode, self.PhantomCTSequence, False)
+     self.ActiveTipProxy = self.sequenceNode.AddProxyNode(self.ATPTransformNode, self.ActiveTipSequence, False)
+     self.VActiveTipProxy = self.sequenceNode.AddProxyNode(self.VATPTransformNode, self.VActiveTipSequence, False)
+     self.ImageProxy = self.sequenceNode.AddProxyNode(self.imageNode, self.ImageSequence, False)
+     self.Probe2TrackProxy = self.sequenceNode.AddProxyNode(self.ServerProbeToTracker, self.ProbeSequence, False)
+     #Name in scene for each sequence node
+     self.sequenceNode.SetName('SequenceBrowSNS_SNSApproach') #Main browser sequence
+     self.GuiderSequence.SetName('GuiderCalib_seq_')
+     self.Guider2TrackSequence.SetName('GuiderToTracker_seq_')
+     self.NeedleSequence.SetName('Needle2Track_seq_')
+     self.PhantomCTSequence.SetName('PhantomCT2Track_seq_')
+     self.ActiveTipSequence.SetName('ActiveTip_seq_')
+     self.VActiveTipSequence.SetName('VirtualActiveTip_seq_')
+     self.ImageSequence.SetName('Image_seq_')
+     self.ProbeSequence.SetName('Probe2Track_seq_')
+     #Make recording enable for each sequence node -- allowing recording or snapshots
+     self.sequenceNode.SetRecording(self.GuiderSequence, True)
+     self.sequenceNode.SetRecording(self.Guider2TrackSequence, True)      
+     self.sequenceNode.SetRecording(self.NeedleSequence, True)
+     self.sequenceNode.SetRecording(self.PhantomCTSequence, True)
+     self.sequenceNode.SetRecording(self.ActiveTipSequence, True)
+     self.sequenceNode.SetRecording(self.VActiveTipSequence, True)
+     self.sequenceNode.SetRecording(self.ImageSequence, True)
+     self.sequenceNode.SetRecording(self.ProbeSequence, True)
+     print("Sequences added!")
+    
+     
+  def ondataButton(self): #add sequence savings
+    if self.snsRadiobutton.checked:
+        if self.countSNS == 0:
+            print("Test mini-SNS")
+            self.sns_points = slicer.mrmlScene.AddNewNodeByClass("vtkMRMLMarkupsFiducialNode")
+            self.sns_points.SetName('SNS_points')
+            self.snsPointList = slicer.util.getNode('SNS_points')
+            self.snsMarkupDisNode = self.snsPointList.GetDisplayNode()
+            self.snsMarkupDisNode.SetVisibility(False)
+            self.GuiderTransformNode.GetMatrixTransformToWorld(self.GuiderTip)
+            self.X_GuiderTip = self.GuiderTip.GetElement(0,3)
+            self.Y_GuiderTip = self.GuiderTip.GetElement(1,3)
+            self.Z_GuiderTip = self.GuiderTip.GetElement(2,3)
+            self.VATPTransformNode.GetMatrixTransformToWorld(self.Guidervirtual_AT)
+            self.X_Guidervirtual_AT = self.Guidervirtual_AT.GetElement(0,3)
+            self.Y_Guidervirtual_AT = self.Guidervirtual_AT.GetElement(1,3)
+            self.Z_Guidervirtual_AT = self.Guidervirtual_AT.GetElement(2,3)
+            self.NeedleTransformNode.GetMatrixTransformToWorld(self.NeedleTip)
+            self.X_NeedleTip = self.NeedleTip.GetElement(0,3)
+            self.Y_NeedleTip = self.NeedleTip.GetElement(1,3)
+            self.Z_NeedleTip = self.NeedleTip.GetElement(2,3)
+            self.ATPTransformNode.GetMatrixTransformToWorld(self.Needle_AT)
+            self.X_Needle_AT = self.Needle_AT.GetElement(0,3)
+            self.Y_Needle_AT = self.Needle_AT.GetElement(1,3)
+            self.Z_Needle_AT = self.Needle_AT.GetElement(2,3)
+            self.snsPointList.AddFiducial(self.X_GuiderTip, self.Y_GuiderTip, self.Z_GuiderTip,'SNS_VirtualTip_'+str(self.countSNS))
+            self.snsPointList.AddFiducial(self.X_Guidervirtual_AT, self.Y_Guidervirtual_AT, self.Z_Guidervirtual_AT,'SNS_Virtual_A-Tip_'+str(self.countSNS))
+            self.snsPointList.AddFiducial(self.X_NeedleTip, self.Y_NeedleTip, self.Z_NeedleTip,'SNS_Needle_Tip_'+str(self.countSNS))
+            self.snsPointList.AddFiducial(self.X_Needle_AT, self.Y_Needle_AT, self.Z_Needle_AT,'SNS_Needle_A-Tip_'+str(self.countSNS))
+            print('Guider tip',self.X_GuiderTip, self.Y_GuiderTip, self.Z_GuiderTip)
+            print('Guider Active tip',self.X_Guidervirtual_AT, self.Y_Guidervirtual_AT, self.Z_Guidervirtual_AT)
+            print('Needle tip',self.X_NeedleTip, self.Y_NeedleTip, self.Z_NeedleTip)
+            print('Needle Active tip',self.X_Needle_AT, self.Y_Needle_AT, self.Z_Needle_AT)
+            self.countSNS = self.countSNS + 1
+            #phantom matrix
+            self.PhantomNode = slicer.util.getNode('PhantomCTToTracker')
+            self.connectorNode.RegisterOutgoingMRMLNode(self.PhantomNode)
+            self.PhantomNode.GetMatrixTransformToWorld(self.PhantomRegist)
+            self.PhantomRegist2.DeepCopy(self.PhantomRegist)
+            self.PhantomRegNode.SetMatrixTransformToParent(self.PhantomRegist2)
+            #print('PhantomREGNODE stuff:',self.PhantomRegNode)
+            #print('PhantomNODE stuff:',self.PhantomNode)
+            #self.PhantomRegist.GetElement(
+        else:
+            self.GuiderTransformNode.GetMatrixTransformToWorld(self.GuiderTip)
+            self.X_GuiderTip = self.GuiderTip.GetElement(0,3)
+            self.Y_GuiderTip = self.GuiderTip.GetElement(1,3)
+            self.Z_GuiderTip = self.GuiderTip.GetElement(2,3)
+            self.VATPTransformNode.GetMatrixTransformToWorld(self.Guidervirtual_AT)
+            self.X_Guidervirtual_AT = self.Guidervirtual_AT.GetElement(0,3)
+            self.Y_Guidervirtual_AT = self.Guidervirtual_AT.GetElement(1,3)
+            self.Z_Guidervirtual_AT = self.Guidervirtual_AT.GetElement(2,3)
+            self.NeedleTransformNode.GetMatrixTransformToWorld(self.NeedleTip)
+            self.X_NeedleTip = self.NeedleTip.GetElement(0,3)
+            self.Y_NeedleTip = self.NeedleTip.GetElement(1,3)
+            self.Z_NeedleTip = self.NeedleTip.GetElement(2,3)
+            self.ATPTransformNode.GetMatrixTransformToWorld(self.Needle_AT)
+            self.X_Needle_AT = self.Needle_AT.GetElement(0,3)
+            self.Y_Needle_AT = self.Needle_AT.GetElement(1,3)
+            self.Z_Needle_AT = self.Needle_AT.GetElement(2,3)
+            self.snsPointList.AddFiducial(self.X_GuiderTip, self.Y_GuiderTip, self.Z_GuiderTip,'SNS_VirtualTip_'+str(self.countSNS))
+            self.snsPointList.AddFiducial(self.X_Guidervirtual_AT, self.Y_Guidervirtual_AT, self.Z_Guidervirtual_AT,'SNS_Virtual_ATip_'+str(self.countSNS))
+            self.snsPointList.AddFiducial(self.X_NeedleTip, self.Y_NeedleTip, self.Z_NeedleTip,'SNS_Needle_Tip_'+str(self.countSNS))
+            self.snsPointList.AddFiducial(self.X_Needle_AT, self.Y_Needle_AT, self.Z_Needle_AT,'SNS_Needle_A-Tip_'+str(self.countSNS))
+            print('Guider tip',self.X_GuiderTip, self.Y_GuiderTip, self.Z_GuiderTip)
+            print('Guider Active tip',self.X_Guidervirtual_AT, self.Y_Guidervirtual_AT, self.Z_Guidervirtual_AT)
+            print('Needle tip',self.X_NeedleTip, self.Y_NeedleTip, self.Z_NeedleTip)
+            print('Needle Active tip',self.X_Needle_AT, self.Y_Needle_AT, self.Z_Needle_AT)
+            self.countSNS = self.countSNS + 1
+            print(self.countSNS)
+            #PhantomPart
+            self.PhantomNode = slicer.util.getNode('PhantomCTToTracker')
+            self.connectorNode.RegisterOutgoingMRMLNode(self.PhantomNode)
+            self.PhantomNode.GetMatrixTransformToWorld(self.PhantomRegist)
+            self.PhantomRegist2.DeepCopy(self.PhantomRegist)
+            self.PhantomRegNode.SetMatrixTransformToParent(self.PhantomRegist2)
+            #print('PhantomREGNODE stuff:',self.PhantomRegNode)
+            #print('PhantomNODE stuff:',self.PhantomNode)
+    elif self.tradRadiobutton.checked:
+        if self.countTrad == 0:
+            print("Test traditional")
+            self.trad_points = slicer.mrmlScene.AddNewNodeByClass("vtkMRMLMarkupsFiducialNode")
+            self.trad_points.SetName('Trad_points')
+            self.tradPointList = slicer.util.getNode('Trad_points')
+            self.tradMarkupDisNode = self.tradPointList.GetDisplayNode()
+            self.tradMarkupDisNode.SetVisibility(False)
+            self.NeedleTransformNode.GetMatrixTransformToWorld(self.NeedleTip)
+            self.X_NeedleTip = self.NeedleTip.GetElement(0,3)
+            self.Y_NeedleTip = self.NeedleTip.GetElement(1,3)
+            self.Z_NeedleTip = self.NeedleTip.GetElement(2,3)
+            self.ATPTransformNode.GetMatrixTransformToWorld(self.Needle_AT)
+            self.X_Needle_AT = self.Needle_AT.GetElement(0,3)
+            self.Y_Needle_AT = self.Needle_AT.GetElement(1,3)
+            self.Z_Needle_AT = self.Needle_AT.GetElement(2,3)
+            self.tradPointList.AddFiducial(self.X_NeedleTip, self.Y_NeedleTip, self.Z_NeedleTip,'T_Needle_Tip_'+str(self.countTrad))
+            self.tradPointList.AddFiducial(self.X_Needle_AT, self.Y_Needle_AT, self.Z_Needle_AT,'T_Needle_A-Tip_'+str(self.countTrad))
+            print('Needle tip',self.X_NeedleTip, self.Y_NeedleTip, self.Z_NeedleTip)
+            print('Needle Active tip',self.X_Needle_AT, self.Y_Needle_AT, self.Z_Needle_AT)
+            self.countTrad = self.countTrad + 1
+            #PhantomPart
+            self.PhantomNode = slicer.util.getNode('PhantomCTToTracker')
+            self.connectorNode.RegisterOutgoingMRMLNode(self.PhantomNode)
+            self.PhantomNode.GetMatrixTransformToWorld(self.PhantomRegist)
+            self.PhantomRegist2.DeepCopy(self.PhantomRegist)
+            self.PhantomRegNode.SetMatrixTransformToParent(self.PhantomRegist2)
+            #print('PhantomREGNODE stuff:',self.PhantomRegNode)
+            #print('PhantomNODE stuff:',self.PhantomNode)
+        else:
+            self.NeedleTransformNode.GetMatrixTransformToWorld(self.NeedleTip)
+            self.X_NeedleTip = self.NeedleTip.GetElement(0,3)
+            self.Y_NeedleTip = self.NeedleTip.GetElement(1,3)
+            self.Z_NeedleTip = self.NeedleTip.GetElement(2,3)
+            self.ATPTransformNode.GetMatrixTransformToWorld(self.Needle_AT)
+            self.X_Needle_AT = self.Needle_AT.GetElement(0,3)
+            self.Y_Needle_AT = self.Needle_AT.GetElement(1,3)
+            self.Z_Needle_AT = self.Needle_AT.GetElement(2,3)
+            self.tradPointList.AddFiducial(self.X_NeedleTip, self.Y_NeedleTip, self.Z_NeedleTip,'T_Needle_Tip_'+str(self.countTrad))
+            self.tradPointList.AddFiducial(self.X_Needle_AT, self.Y_Needle_AT, self.Z_Needle_AT,'T_Needle_A-Tip_'+str(self.countTrad))
+            print('Needle tip',self.X_NeedleTip, self.Y_NeedleTip, self.Z_NeedleTip)
+            print('Needle Active tip',self.X_Needle_AT, self.Y_Needle_AT, self.Z_Needle_AT)
+            self.countTrad = self.countTrad + 1
+            print(self.countTrad)
+            #PhantomPart
+            self.PhantomNode = slicer.util.getNode('PhantomCTToTracker')
+            self.connectorNode.RegisterOutgoingMRMLNode(self.PhantomNode)
+            self.PhantomNode.GetMatrixTransformToWorld(self.PhantomRegist)
+            self.PhantomRegist2.DeepCopy(self.PhantomRegist)
+            self.PhantomRegNode.SetMatrixTransformToParent(self.PhantomRegist2)
+            #print('PhantomREGNODE stuff:',self.PhantomRegNode)
+            #print('PhantomNODE stuff:',self.PhantomNode)
+    else:
+     print("Please select an approach")
      
   def onCheckedBoxTip(self):
     if self.showBoxTip.checked:
@@ -1014,18 +1401,35 @@ class SNS1Widget(ScriptedLoadableModuleWidget, VTKObservationMixin):
   def onCheckedBoxNeedle(self):
     if self.showBoxNeedle.checked:
      self.modelDisplayNode1.SetSliceIntersectionVisibility(True)
-     print ('Que pepe')
+     self.modelDisplayNode5.SetSliceIntersectionVisibility(True)
+     self.modelDisplayNode8.SetSliceIntersectionVisibility(True)
+     self.modelDisplayNode9.SetSliceIntersectionVisibility(True)
     else:
      self.modelDisplayNode1.SetSliceIntersectionVisibility(False)
+     self.modelDisplayNode5.SetSliceIntersectionVisibility(False)
+     self.modelDisplayNode8.SetSliceIntersectionVisibility(False)
+     self.modelDisplayNode9.SetSliceIntersectionVisibility(False)
+     
+  def onCheckedBoxNeedle3D(self): #needle and atributes
+    if self.showBoxNeedle3D.checked:
+     self.modelDisplayNode1.SetVisibility(True)
+     self.modelDisplayNode5.SetVisibility(True)
+     self.modelDisplayNode8.SetVisibility(True)
+     self.modelDisplayNode9.SetVisibility(True)
+    else:
+     self.modelDisplayNode1.SetVisibility(False)
+     self.modelDisplayNode5.SetVisibility(False)
+     self.modelDisplayNode8.SetVisibility(False)
+     self.modelDisplayNode9.SetVisibility(False)
 
   def onVCheckedBox(self):
     if self.showVBox.checked:
      self.modelDisplayNode.SetSliceIntersectionVisibility(True) #2D visualization
-     print ('Se ve')
+     self.modelDisplayNode13.SetSliceIntersectionVisibility(True)
     else:
      self.modelDisplayNode.SetSliceIntersectionVisibility(False)
-     print ('no se ve')
-  
+     self.modelDisplayNode13.SetSliceIntersectionVisibility(False)
+       
   def onVLCheckedBox(self):
     if self.showVLBox.checked:
      self.modelDisplayNode6.SetVisibility(True) #3D visualization
@@ -1036,9 +1440,13 @@ class SNS1Widget(ScriptedLoadableModuleWidget, VTKObservationMixin):
     if self.showUPcones.checked:
      self.modelDisplayNode11.SetVisibility3D(True) #3D visualization
      self.modelDisplayNode12.SetVisibility3D(True)
+     self.modelDisplayNode11.SetSliceIntersectionVisibility(True) #2D Visualization
+     self.modelDisplayNode12.SetSliceIntersectionVisibility(True)
     else:
      self.modelDisplayNode11.SetVisibility3D(False)
      self.modelDisplayNode12.SetVisibility3D(False)
+     self.modelDisplayNode11.SetSliceIntersectionVisibility(False)
+     self.modelDisplayNode12.SetSliceIntersectionVisibility(False)
   
   def onOpacityChange(self):
     print("Opacity is:",self.opacitySlider.value)
@@ -1049,39 +1457,241 @@ class SNS1Widget(ScriptedLoadableModuleWidget, VTKObservationMixin):
     print("Virtual Path Opacity is:",self.opacitySliderVirtual.value)
     self.vopacityValue = ((self.opacitySliderVirtual.value)/100)
     self.modelDisplayNode.SetOpacity(self.vopacityValue)
+    self.modelDisplayNode13.SetOpacity(self.vopacityValue)
     
-  def onVirtualChange(self):
-    print("Virtual length is:",self.SizeSliderVirtual.value)
-    self.VirtualLengthValue = ((self.SizeSliderVirtual.value))
-    self.GuiderCalib.DeepCopy((1,0,0.0051,2.55 ,0,1,0.028,-9, 0, 0,0.9996,self.VirtualLengthValue, 0,0,0,1))  
-    self.GuiderTransformNode.SetMatrixTransformToParent(self.GuiderCalib)
-    self.GuiderTransformNode.SetAndObserveTransformNodeID(self.ServerGuiderToTracker.GetID())
-    self.VlengthTransformNode.SetAndObserveTransformNodeID(self.GuiderTransformNode.GetID())
-    self.needleModel.SetAndObserveTransformNodeID(self.GuiderTransformNode.GetID())
-    self.needleModel2.SetAndObserveTransformNodeID(self.VlengthTransformNode.GetID())
-    self.DepthText.setText(((self.SizeSliderVirtual.value)/10)+1)
-    print("DEPTH IS",self.DepthText.text)
-    #self.DepthText.update()
-    
-    
-  # def onVirtualPathChange(self):
-    # print("Virtual Path is:",self.SizeSliderVirtual2.value)
-    # self.VirtualPathValue = ((self.SizeSliderVirtual2.value))
-    # #self.VirtualLenght2.DeepCopy((1,0,0,0,0,1,0,0, 0, 0,1,self.VirtualPathValue, 0,0,0,1))
-    # #self.VlengthTransformNode2.SetMatrixTransformToParent(self.VirtualLenght2)
-    # #self.needleModel3.SetAndObserveTransformNodeID(self.VlengthTransformNode2.GetID())
-    
-    
-    # self.ActiveTipPos.DeepCopy((1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, (self.VirtualPathValue+self.activesize), 0, 0, 0, 1 ))
-    # self.ablationCenter.DeepCopy((1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, (self.VirtualPathValue+self.ABZCenter), 0, 0, 0, 1 ))
-    
-    # self.ATPTransformNode.SetMatrixTransformToParent(self.ActiveTipPos)
-    # self.ABCenterTransformNode.SetMatrixTransformToParent(self.ablationCenter)
-    # self.ATPTransformNode.SetAndObserveTransformNodeID(self.NeedleTransformNode.GetID())
-    # self.ABCenterTransformNode.SetAndObserveTransformNodeID(self.NeedleTransformNode.GetID())
-    # self.activetipModel.SetAndObserveTransformNodeID(self.ATPTransformNode.GetID())
-    # self.centertipModel.SetAndObserveTransformNodeID(self.ABCenterTransformNode.GetID())
-
+  def onVirtualChange(self): #----------------------------------------------------------------------------------------Change the calibration self.GuiderCalib.DeepCopy for your own calibration
+   if self.SizeSliderVirtual.value >= 0 and self.SizeSliderVirtual.value < 10:
+     self.VirtualLengthValue = ((self.SizeSliderVirtual.value)) 
+     self.GuiderCalib.DeepCopy((1, 0, 0.0508, -14.6465, 0, 1, -0.0837, -8.2392, 0, 0, 0.9952,self.VirtualLengthValue, 0,0,0,1))
+     self.GuiderTransformNode.SetMatrixTransformToParent(self.GuiderCalib)
+     self.GuiderTransformNode.SetAndObserveTransformNodeID(self.ServerGuiderToTracker.GetID())
+     self.VlengthTransformNode.SetAndObserveTransformNodeID(self.GuiderTransformNode.GetID())
+     self.needleModel.SetAndObserveTransformNodeID(self.GuiderTransformNode.GetID())
+     self.needleModel2.SetAndObserveTransformNodeID(self.VlengthTransformNode.GetID())
+     self.DepthText.setText(((self.SizeSliderVirtual.value)/10) +1 + ((self.Vactivesize)/10))
+     print("DEPTH IS",self.DepthText.text)
+     print("depth is 0.5")
+   elif self.SizeSliderVirtual.value >= 10 and self.SizeSliderVirtual.value < 20:
+     self.VirtualLengthValue = ((self.SizeSliderVirtual.value)) 
+     self.GuiderCalib.DeepCopy((1, 0, 0.0508, -14.6465, 0, 1, -0.0837, -8.2392, 0, 0, 0.9952,self.VirtualLengthValue, 0,0,0,1))
+     self.GuiderTransformNode.SetMatrixTransformToParent(self.GuiderCalib)
+     self.GuiderTransformNode.SetAndObserveTransformNodeID(self.ServerGuiderToTracker.GetID())
+     self.VlengthTransformNode.SetAndObserveTransformNodeID(self.GuiderTransformNode.GetID())
+     self.needleModel.SetAndObserveTransformNodeID(self.GuiderTransformNode.GetID())
+     self.needleModel2.SetAndObserveTransformNodeID(self.VlengthTransformNode.GetID())
+     self.DepthText.setText(((self.SizeSliderVirtual.value)/10) +1 + ((self.Vactivesize)/10))
+     print("DEPTH IS",self.DepthText.text)
+     print("depth is around 1")
+   elif self.SizeSliderVirtual.value >= 20 and self.SizeSliderVirtual.value < 30:
+     self.VirtualLengthValue = ((self.SizeSliderVirtual.value)) 
+     self.GuiderCalib.DeepCopy((1, 0, 0.0508, -14.6465, 0, 1, -0.0837, -8.2392, 0, 0, 0.9952,self.VirtualLengthValue, 0,0,0,1))
+     self.GuiderTransformNode.SetMatrixTransformToParent(self.GuiderCalib)
+     self.GuiderTransformNode.SetAndObserveTransformNodeID(self.ServerGuiderToTracker.GetID())
+     self.VlengthTransformNode.SetAndObserveTransformNodeID(self.GuiderTransformNode.GetID())
+     self.needleModel.SetAndObserveTransformNodeID(self.GuiderTransformNode.GetID())
+     self.needleModel2.SetAndObserveTransformNodeID(self.VlengthTransformNode.GetID())
+     self.DepthText.setText(((self.SizeSliderVirtual.value)/10) +1 + ((self.Vactivesize)/10))
+     print("DEPTH IS",self.DepthText.text)
+     print("depth is around 2")
+   elif self.SizeSliderVirtual.value >= 30 and self.SizeSliderVirtual.value < 40:
+     self.VirtualLengthValue = ((self.SizeSliderVirtual.value)) 
+     self.GuiderCalib.DeepCopy((1, 0, 0.0508, -14.6465, 0, 1, -0.0837, -8.2392, 0, 0, 0.9952,self.VirtualLengthValue, 0,0,0,1))
+     self.GuiderTransformNode.SetMatrixTransformToParent(self.GuiderCalib)
+     self.GuiderTransformNode.SetAndObserveTransformNodeID(self.ServerGuiderToTracker.GetID())
+     self.VlengthTransformNode.SetAndObserveTransformNodeID(self.GuiderTransformNode.GetID())
+     self.needleModel.SetAndObserveTransformNodeID(self.GuiderTransformNode.GetID())
+     self.needleModel2.SetAndObserveTransformNodeID(self.VlengthTransformNode.GetID())
+     self.DepthText.setText(((self.SizeSliderVirtual.value)/10) +1 + ((self.Vactivesize)/10))
+     print("DEPTH IS",self.DepthText.text)
+     print("depth iis around 3")
+   elif self.SizeSliderVirtual.value >= 40 and self.SizeSliderVirtual.value < 50:
+     self.VirtualLengthValue = ((self.SizeSliderVirtual.value)) 
+     self.GuiderCalib.DeepCopy((1, 0, 0.0508, -14.6465, 0, 1, -0.0837, -8.2392, 0, 0, 0.9952,self.VirtualLengthValue, 0,0,0,1))
+     self.GuiderTransformNode.SetMatrixTransformToParent(self.GuiderCalib)
+     self.GuiderTransformNode.SetAndObserveTransformNodeID(self.ServerGuiderToTracker.GetID())
+     self.VlengthTransformNode.SetAndObserveTransformNodeID(self.GuiderTransformNode.GetID())
+     self.needleModel.SetAndObserveTransformNodeID(self.GuiderTransformNode.GetID())
+     self.needleModel2.SetAndObserveTransformNodeID(self.VlengthTransformNode.GetID())
+     self.DepthText.setText(((self.SizeSliderVirtual.value)/10) +1 + ((self.Vactivesize)/10))
+     print("DEPTH IS",self.DepthText.text)
+     print("depth is around 4")
+   elif self.SizeSliderVirtual.value >= 50 and self.SizeSliderVirtual.value < 60:
+     self.VirtualLengthValue = ((self.SizeSliderVirtual.value)) 
+     self.GuiderCalib.DeepCopy((1, 0, 0.0508, -14.6465, 0, 1, -0.0837, -8.2392, 0, 0, 0.9952,self.VirtualLengthValue, 0,0,0,1))
+     self.GuiderTransformNode.SetMatrixTransformToParent(self.GuiderCalib)
+     self.GuiderTransformNode.SetAndObserveTransformNodeID(self.ServerGuiderToTracker.GetID())
+     self.VlengthTransformNode.SetAndObserveTransformNodeID(self.GuiderTransformNode.GetID())
+     self.needleModel.SetAndObserveTransformNodeID(self.GuiderTransformNode.GetID())
+     self.needleModel2.SetAndObserveTransformNodeID(self.VlengthTransformNode.GetID())
+     self.DepthText.setText(((self.SizeSliderVirtual.value)/10) +1 + ((self.Vactivesize)/10))
+     print("DEPTH IS",self.DepthText.text)
+     print("depth is around 5")
+   elif self.SizeSliderVirtual.value >= 60 and self.SizeSliderVirtual.value < 70:
+     self.VirtualLengthValue = ((self.SizeSliderVirtual.value)) 
+     self.GuiderCalib.DeepCopy((1, 0, 0.0524, -14.1356, 0, 1, -0.0861, -8.9283, 0, 0, 0.9949,self.VirtualLengthValue, 0,0,0,1))
+     self.GuiderTransformNode.SetMatrixTransformToParent(self.GuiderCalib)
+     self.GuiderTransformNode.SetAndObserveTransformNodeID(self.ServerGuiderToTracker.GetID())
+     self.VlengthTransformNode.SetAndObserveTransformNodeID(self.GuiderTransformNode.GetID())
+     self.needleModel.SetAndObserveTransformNodeID(self.GuiderTransformNode.GetID())
+     self.needleModel2.SetAndObserveTransformNodeID(self.VlengthTransformNode.GetID())
+     self.DepthText.setText(((self.SizeSliderVirtual.value)/10) +1 + ((self.Vactivesize)/10))
+     print("DEPTH IS",self.DepthText.text)
+     print("depth is around 6")
+   elif self.SizeSliderVirtual.value >= 70 and self.SizeSliderVirtual.value < 80:
+     self.VirtualLengthValue = ((self.SizeSliderVirtual.value)) 
+     self.GuiderCalib.DeepCopy((1, 0, 0.0501, -13.7018, 0, 1, -0.0863, -9.9109, 0, 0, 0.995,self.VirtualLengthValue, 0,0,0,1))
+     self.GuiderTransformNode.SetMatrixTransformToParent(self.GuiderCalib)
+     self.GuiderTransformNode.SetAndObserveTransformNodeID(self.ServerGuiderToTracker.GetID())
+     self.VlengthTransformNode.SetAndObserveTransformNodeID(self.GuiderTransformNode.GetID())
+     self.needleModel.SetAndObserveTransformNodeID(self.GuiderTransformNode.GetID())
+     self.needleModel2.SetAndObserveTransformNodeID(self.VlengthTransformNode.GetID())
+     self.DepthText.setText(((self.SizeSliderVirtual.value)/10) +1 +((self.Vactivesize)/10))
+     print("DEPTH IS",self.DepthText.text)
+     print("depth is around 7")
+   elif self.SizeSliderVirtual.value >= 80 and self.SizeSliderVirtual.value < 90:
+     self.VirtualLengthValue = ((self.SizeSliderVirtual.value)) 
+     self.GuiderCalib.DeepCopy((1, 0, 0.0383, -14.0254, 0, 1, -0.0819, -10.5992, 0, 0, 0.9959,self.VirtualLengthValue, 0,0,0,1))
+     self.GuiderTransformNode.SetMatrixTransformToParent(self.GuiderCalib)
+     self.GuiderTransformNode.SetAndObserveTransformNodeID(self.ServerGuiderToTracker.GetID())
+     self.VlengthTransformNode.SetAndObserveTransformNodeID(self.GuiderTransformNode.GetID())
+     self.needleModel.SetAndObserveTransformNodeID(self.GuiderTransformNode.GetID())
+     self.needleModel2.SetAndObserveTransformNodeID(self.VlengthTransformNode.GetID())
+     self.DepthText.setText(((self.SizeSliderVirtual.value)/10) +1 + ((self.Vactivesize)/10))
+     print("DEPTH IS",self.DepthText.text)
+     print("depth is around 8")
+   elif self.SizeSliderVirtual.value >= 90 and self.SizeSliderVirtual.value < 100:
+     self.VirtualLengthValue = ((self.SizeSliderVirtual.value)) 
+     self.GuiderCalib.DeepCopy((1, 0, 0.0404, -13.6171, 0, 1, -0.0831, -11.2248, 0, 0, 0.9957,self.VirtualLengthValue, 0,0,0,1))
+     self.GuiderTransformNode.SetMatrixTransformToParent(self.GuiderCalib)
+     self.GuiderTransformNode.SetAndObserveTransformNodeID(self.ServerGuiderToTracker.GetID())
+     self.VlengthTransformNode.SetAndObserveTransformNodeID(self.GuiderTransformNode.GetID())
+     self.needleModel.SetAndObserveTransformNodeID(self.GuiderTransformNode.GetID())
+     self.needleModel2.SetAndObserveTransformNodeID(self.VlengthTransformNode.GetID())
+     self.DepthText.setText(((self.SizeSliderVirtual.value)/10) +1 + ((self.Vactivesize)/10))
+     print("DEPTH IS",self.DepthText.text)
+     print("depth is around 9")
+   elif self.SizeSliderVirtual.value >= 100 and self.SizeSliderVirtual.value < 110:
+     self.VirtualLengthValue = ((self.SizeSliderVirtual.value)) 
+     self.GuiderCalib.DeepCopy((1, 0, 0.0471, -12.6995, 0, 1, -0.0783, -12.1047, 0, 0, 0.9958,self.VirtualLengthValue, 0,0,0,1))
+     self.GuiderTransformNode.SetMatrixTransformToParent(self.GuiderCalib)
+     self.GuiderTransformNode.SetAndObserveTransformNodeID(self.ServerGuiderToTracker.GetID())
+     self.VlengthTransformNode.SetAndObserveTransformNodeID(self.GuiderTransformNode.GetID())
+     self.needleModel.SetAndObserveTransformNodeID(self.GuiderTransformNode.GetID())
+     self.needleModel2.SetAndObserveTransformNodeID(self.VlengthTransformNode.GetID())
+     self.DepthText.setText(((self.SizeSliderVirtual.value)/10) +1 + ((self.Vactivesize)/10))
+     print("DEPTH IS",self.DepthText.text)
+     print("depth is around 10")
+   elif self.SizeSliderVirtual.value >= 110 and self.SizeSliderVirtual.value < 120:
+     self.VirtualLengthValue = ((self.SizeSliderVirtual.value)) 
+     self.GuiderCalib.DeepCopy((1, 0, 0.06, -10.8116, 0, 1, -0.0897, -13.5649, 0, 0, 0.9942,self.VirtualLengthValue, 0,0,0,1))
+     self.GuiderTransformNode.SetMatrixTransformToParent(self.GuiderCalib)
+     self.GuiderTransformNode.SetAndObserveTransformNodeID(self.ServerGuiderToTracker.GetID())
+     self.VlengthTransformNode.SetAndObserveTransformNodeID(self.GuiderTransformNode.GetID())
+     self.needleModel.SetAndObserveTransformNodeID(self.GuiderTransformNode.GetID())
+     self.needleModel2.SetAndObserveTransformNodeID(self.VlengthTransformNode.GetID())
+     self.DepthText.setText(((self.SizeSliderVirtual.value)/10) +1 + ((self.Vactivesize)/10))
+     print("DEPTH IS",self.DepthText.text)
+     print("depth is around 11")
+   elif self.SizeSliderVirtual.value >= 120 and self.SizeSliderVirtual.value < 130:
+     self.VirtualLengthValue = ((self.SizeSliderVirtual.value)) 
+     self.GuiderCalib.DeepCopy((1, 0, 0.0551, -10.7565, 0, 1, -0.0919, -14.6594, 0, 0, 0.9942,self.VirtualLengthValue, 0,0,0,1))
+     self.GuiderTransformNode.SetMatrixTransformToParent(self.GuiderCalib)
+     self.GuiderTransformNode.SetAndObserveTransformNodeID(self.ServerGuiderToTracker.GetID())
+     self.VlengthTransformNode.SetAndObserveTransformNodeID(self.GuiderTransformNode.GetID())
+     self.needleModel.SetAndObserveTransformNodeID(self.GuiderTransformNode.GetID())
+     self.needleModel2.SetAndObserveTransformNodeID(self.VlengthTransformNode.GetID())
+     self.DepthText.setText(((self.SizeSliderVirtual.value)/10) +1 + ((self.Vactivesize)/10))
+     print("DEPTH IS",self.DepthText.text)
+     print("depth is around 12")
+   elif self.SizeSliderVirtual.value >= 130 and self.SizeSliderVirtual.value < 140:
+     self.VirtualLengthValue = ((self.SizeSliderVirtual.value)) 
+     self.GuiderCalib.DeepCopy((1, 0, 0.0558, -10.1956, 0, 1, -0.09, -15.4051, 0, 0, 0.9944,self.VirtualLengthValue, 0,0,0,1))
+     self.GuiderTransformNode.SetMatrixTransformToParent(self.GuiderCalib)
+     self.GuiderTransformNode.SetAndObserveTransformNodeID(self.ServerGuiderToTracker.GetID())
+     self.VlengthTransformNode.SetAndObserveTransformNodeID(self.GuiderTransformNode.GetID())
+     self.needleModel.SetAndObserveTransformNodeID(self.GuiderTransformNode.GetID())
+     self.needleModel2.SetAndObserveTransformNodeID(self.VlengthTransformNode.GetID())
+     self.DepthText.setText(((self.SizeSliderVirtual.value)/10) +1 + ((self.Vactivesize)/10))
+     print("DEPTH IS",self.DepthText.text)
+     print("depth is around 13")
+   elif self.SizeSliderVirtual.value >= 140 and self.SizeSliderVirtual.value < 150:
+     self.VirtualLengthValue = ((self.SizeSliderVirtual.value)) 
+     self.GuiderCalib.DeepCopy((1, 0, 0.0572, -9.3938, 0, 1, -0.0889, -16.1635, 0, 0, 0.9944,self.VirtualLengthValue, 0,0,0,1))
+     self.GuiderTransformNode.SetMatrixTransformToParent(self.GuiderCalib)
+     self.GuiderTransformNode.SetAndObserveTransformNodeID(self.ServerGuiderToTracker.GetID())
+     self.VlengthTransformNode.SetAndObserveTransformNodeID(self.GuiderTransformNode.GetID())
+     self.needleModel.SetAndObserveTransformNodeID(self.GuiderTransformNode.GetID())
+     self.needleModel2.SetAndObserveTransformNodeID(self.VlengthTransformNode.GetID())
+     self.DepthText.setText(((self.SizeSliderVirtual.value)/10) +1 + ((self.Vactivesize)/10))
+     print("DEPTH IS",self.DepthText.text)
+     print("depth is around 14")
+   elif self.SizeSliderVirtual.value >= 150 and self.SizeSliderVirtual.value < 160:
+     self.VirtualLengthValue = ((self.SizeSliderVirtual.value)) 
+     self.GuiderCalib.DeepCopy((1, 0, 0.0587, -8.5889, 0, 1, -0.0878, -16.948, 0, 0, 0.9944,self.VirtualLengthValue, 0,0,0,1))
+     self.GuiderTransformNode.SetMatrixTransformToParent(self.GuiderCalib)
+     self.GuiderTransformNode.SetAndObserveTransformNodeID(self.ServerGuiderToTracker.GetID())
+     self.VlengthTransformNode.SetAndObserveTransformNodeID(self.GuiderTransformNode.GetID())
+     self.needleModel.SetAndObserveTransformNodeID(self.GuiderTransformNode.GetID())
+     self.needleModel2.SetAndObserveTransformNodeID(self.VlengthTransformNode.GetID())
+     self.DepthText.setText(((self.SizeSliderVirtual.value)/10) +1 + ((self.Vactivesize)/10))
+     print("DEPTH IS",self.DepthText.text)
+     print("depth is around 15")
+   elif self.SizeSliderVirtual.value >= 160 and self.SizeSliderVirtual.value < 170:
+     self.VirtualLengthValue = ((self.SizeSliderVirtual.value)) 
+     self.GuiderCalib.DeepCopy((1, 0, 0.0587, -8.5889, 0, 1, -0.0878, -16.948, 0, 0, 0.9944,self.VirtualLengthValue, 0,0,0,1))
+     self.GuiderTransformNode.SetMatrixTransformToParent(self.GuiderCalib)
+     self.GuiderTransformNode.SetAndObserveTransformNodeID(self.ServerGuiderToTracker.GetID())
+     self.VlengthTransformNode.SetAndObserveTransformNodeID(self.GuiderTransformNode.GetID())
+     self.needleModel.SetAndObserveTransformNodeID(self.GuiderTransformNode.GetID())
+     self.needleModel2.SetAndObserveTransformNodeID(self.VlengthTransformNode.GetID())
+     self.DepthText.setText(((self.SizeSliderVirtual.value)/10) +1 + ((self.Vactivesize)/10))
+     print("DEPTH IS",self.DepthText.text)
+     print("depth is around 16")
+   elif self.SizeSliderVirtual.value >= 170 and self.SizeSliderVirtual.value < 180:
+     self.VirtualLengthValue = ((self.SizeSliderVirtual.value)) 
+     self.GuiderCalib.DeepCopy((1, 0, 0.0587, -8.5889, 0, 1, -0.0878, -16.948, 0, 0, 0.9944,self.VirtualLengthValue, 0,0,0,1))
+     self.GuiderTransformNode.SetMatrixTransformToParent(self.GuiderCalib)
+     self.GuiderTransformNode.SetAndObserveTransformNodeID(self.ServerGuiderToTracker.GetID())
+     self.VlengthTransformNode.SetAndObserveTransformNodeID(self.GuiderTransformNode.GetID())
+     self.needleModel.SetAndObserveTransformNodeID(self.GuiderTransformNode.GetID())
+     self.needleModel2.SetAndObserveTransformNodeID(self.VlengthTransformNode.GetID())
+     self.DepthText.setText(((self.SizeSliderVirtual.value)/10) +1 + ((self.Vactivesize)/10))
+     print("DEPTH IS",self.DepthText.text)
+     print("depth is around 17")
+   elif self.SizeSliderVirtual.value >= 180 and self.SizeSliderVirtual.value < 190:
+     self.VirtualLengthValue = ((self.SizeSliderVirtual.value)) 
+     self.GuiderCalib.DeepCopy((1, 0, 0.0587, -8.5889, 0, 1, -0.0878, -16.948, 0, 0, 0.9944,self.VirtualLengthValue, 0,0,0,1))
+     self.GuiderTransformNode.SetMatrixTransformToParent(self.GuiderCalib)
+     self.GuiderTransformNode.SetAndObserveTransformNodeID(self.ServerGuiderToTracker.GetID())
+     self.VlengthTransformNode.SetAndObserveTransformNodeID(self.GuiderTransformNode.GetID())
+     self.needleModel.SetAndObserveTransformNodeID(self.GuiderTransformNode.GetID())
+     self.needleModel2.SetAndObserveTransformNodeID(self.VlengthTransformNode.GetID())
+     self.DepthText.setText(((self.SizeSliderVirtual.value)/10) +1 + ((self.Vactivesize)/10))
+     print("DEPTH IS",self.DepthText.text)
+     print("depth is around 18")
+   elif self.SizeSliderVirtual.value >= 190 and self.SizeSliderVirtual.value < 200:
+     self.VirtualLengthValue = ((self.SizeSliderVirtual.value)) 
+     self.GuiderCalib.DeepCopy((1, 0, 0.0587, -8.5889, 0, 1, -0.0878, -16.948, 0, 0, 0.9944,self.VirtualLengthValue, 0,0,0,1))
+     self.GuiderTransformNode.SetMatrixTransformToParent(self.GuiderCalib)
+     self.GuiderTransformNode.SetAndObserveTransformNodeID(self.ServerGuiderToTracker.GetID())
+     self.VlengthTransformNode.SetAndObserveTransformNodeID(self.GuiderTransformNode.GetID())
+     self.needleModel.SetAndObserveTransformNodeID(self.GuiderTransformNode.GetID())
+     self.needleModel2.SetAndObserveTransformNodeID(self.VlengthTransformNode.GetID())
+     self.DepthText.setText(((self.SizeSliderVirtual.value)/10) +1 + ((self.Vactivesize)/10))
+     print("DEPTH IS",self.DepthText.text)
+     print("depth is around 19")
+   else:
+     self.VirtualLengthValue = ((self.SizeSliderVirtual.value)) 
+     self.GuiderCalib.DeepCopy((1, 0, 0.0587, -8.5889, 0, 1, -0.0878, -16.948, 0, 0, 0.9944,self.VirtualLengthValue, 0,0,0,1))
+     self.GuiderTransformNode.SetMatrixTransformToParent(self.GuiderCalib)
+     self.GuiderTransformNode.SetAndObserveTransformNodeID(self.ServerGuiderToTracker.GetID())
+     self.VlengthTransformNode.SetAndObserveTransformNodeID(self.GuiderTransformNode.GetID())
+     self.needleModel.SetAndObserveTransformNodeID(self.GuiderTransformNode.GetID())
+     self.needleModel2.SetAndObserveTransformNodeID(self.VlengthTransformNode.GetID())
+     self.DepthText.setText(((self.SizeSliderVirtual.value)/10) +1 +((self.Vactivesize)/10))
+     print("DEPTH IS",self.DepthText.text)
+     print("depth is more 20")
+  
   
   def onXInputChanged(self):
     self.radiusXParameter = 1
@@ -1112,9 +1722,9 @@ class SNS1Widget(ScriptedLoadableModuleWidget, VTKObservationMixin):
      print("Creat Needle!")
      self.needleButton.enabled = True
   
-  def onActiveTipChanged(self):
+  def onActiveTipChanged(self): 
     self.TScount = 1
-    self.activesize = -(int(self.TipSizeInput.text))*10
+    self.activesize = -(float(self.TipSizeInput.text))*10
     self.ABZCenter = (self.activesize)/2
     
     self.ActiveTipPos.DeepCopy((1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, self.activesize, 0, 0, 0, 1 ))
@@ -1136,7 +1746,7 @@ class SNS1Widget(ScriptedLoadableModuleWidget, VTKObservationMixin):
      self.modelDisplayNode5.SetColor(1,0,0)
      
      self.centertipModel = slicer.modules.createmodels.logic().CreateSphere(2)
-     self.centertipModel.SetName('Center Tip')
+     self.centertipModel.SetName('End Tip')
      self.modelDisplayNode8 = self.centertipModel.GetDisplayNode()
      self.modelDisplayNode8.SetColor(1,.5,0)
     
@@ -1198,12 +1808,18 @@ class SNS1Widget(ScriptedLoadableModuleWidget, VTKObservationMixin):
       self.ATPTransformNode.SetMatrixTransformToParent(self.ablationOri)
       self.VlengthTransformNode.SetMatrixTransformToParent(self.VirtualLenght)
       self.VlengthTransformNode2.SetMatrixTransformToParent(self.VirtualLenght2)
+      self.VATPTransformNode.SetMatrixTransformToParent(self.VActiveTipPos) #---------------------------------------------------------------> Added
 
     #Assing new transforms to broadcasting data
       self.ServerProbeToTracker = slicer.util.getNode('ProbeToTracker')
       self.connectorNode.RegisterOutgoingMRMLNode(self.ServerProbeToTracker)
       self.ServerGuiderToTracker = slicer.util.getNode('GuiderToTracker')
       self.connectorNode.RegisterOutgoingMRMLNode(self.ServerGuiderToTracker)
+      self.PhantomNode = slicer.util.getNode('PhantomCTToTracker')
+      self.connectorNode.RegisterOutgoingMRMLNode(self.PhantomNode)
+      self.PhantomNode.GetMatrixTransformToWorld(self.PhantomRegist)
+      self.PhantomRegist2.DeepCopy(self.PhantomRegist)
+      self.PhantomRegNode.SetMatrixTransformToParent(self.PhantomRegist2)
     
     #Attached models to broadcasting data, and then to calibration transforms
       self.outputRegistrationTransformNode.SetAndObserveTransformNodeID(self.ServerProbeToTracker.GetID())
@@ -1217,8 +1833,10 @@ class SNS1Widget(ScriptedLoadableModuleWidget, VTKObservationMixin):
       self.probeModel.SetAndObserveTransformNodeID(self.ProbeOriTransformNode.GetID())
       self.needleModel.SetAndObserveTransformNodeID(self.GuiderTransformNode.GetID())
       self.cubeModel.SetAndObserveTransformNodeID(self.clampOriTransformNode.GetID())
+      self.VATPTransformNode.SetAndObserveTransformNodeID(self.GuiderTransformNode.GetID()) # -------------------------------------------------> Added
       self.needleModel2.SetAndObserveTransformNodeID(self.VlengthTransformNode.GetID())
       self.needleModel3.SetAndObserveTransformNodeID(self.VlengthTransformNode2.GetID())
+      self.needleModel4.SetAndObserveTransformNodeID(self.VATPTransformNode.GetID()) # ---------------------------------------------------------> Added
      
       
       self.modelDisplayNode9.SetVisibility(False)
@@ -1227,6 +1845,23 @@ class SNS1Widget(ScriptedLoadableModuleWidget, VTKObservationMixin):
       
       self.depthSelector.enabled = True
       
+      
+  def onCollectButton(self):
+    print("reset camera for Rigth-handed")
+    self.renderer = slicer.app.layoutManager().threeDWidget(0).threeDView().renderWindow().GetRenderers().GetFirstRenderer()
+    self.renderer.GetActiveCamera().SetPosition(418.6117055622191, -351.5318862908058, -350.3357286476671)
+    self.renderer.GetActiveCamera().SetFocalPoint(-4.27843934428398, -37.48080689884759, -257.38792512794953)
+    self.renderer.GetActiveCamera().SetViewUp(-0.15744829015104156, 0.0793139512503643, -0.9843370017761033)
+    print("done?")
+    self.TipPosition = slicer.modules.collectpoints.logic().AddPoint()
+  
+  def onleftButton(self):
+    print("reset camera for left-handed")
+    self.renderer = slicer.app.layoutManager().threeDWidget(0).threeDView().renderWindow().GetRenderers().GetFirstRenderer()
+    self.renderer.GetActiveCamera().SetPosition(404.95243099730885, 323.0370329287611, -264.4823381530451)
+    self.renderer.GetActiveCamera().SetFocalPoint(-18.12008312350317, -4.187762574977388, -258.3970847918655)
+    self.renderer.GetActiveCamera().SetViewUp(0.015405184203184149, -0.03849808979553929, -0.9991399188210632)
+    print("done?")
 
 #
 # SNS1Logic
